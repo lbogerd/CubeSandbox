@@ -278,10 +278,12 @@ func (l *local) loopUpdateMetric(ctx context.Context) {
 				defer func() {
 					checkDeadline = time.Now().Add(config.GetConfig().Common.SyncMetricDataInterval)
 				}()
-				ctx = context.WithValue(ctx, CubeLog.KeyRequestID, uuid.New().String())
+				// Keep the loop context stable. Reassigning ctx here retains every
+				// previous request context and makes ctx.Done progressively slower.
+				updateCtx := context.WithValue(ctx, CubeLog.KeyRequestID, uuid.New().String())
 				elems := l.cache.Items()
 				for k := range elems {
-					if tmpNode, found, err := l.getNodeMetricWithFallback(ctx, k); found && err == nil {
+					if tmpNode, found, err := l.getNodeMetricWithFallback(updateCtx, k); found && err == nil {
 						if err := l.updateNodeMetric(tmpNode); err != nil {
 
 							CubeLog.WithContext(context.Background()).Fatalf("updateMetric fail:%v", err)
